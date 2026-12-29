@@ -1,0 +1,5 @@
+jdk:
+  - openjdk8
+install:
+  # 只发布 zxing 及其依赖的 qrcodecore：示例工程的部分旧依赖已无法下载，zbar 打包需要旧版 NDK
+  - ./gradlew --no-daemon -Pgroup=$GROUP.$ARTIFACT -Pversion=$VERSION :qrcodecore:install :zxing:install
