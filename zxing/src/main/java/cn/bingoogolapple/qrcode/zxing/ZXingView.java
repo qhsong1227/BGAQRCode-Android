@@ -8,15 +8,12 @@ import android.text.TextUtils;
 import android.util.AttributeSet;
 
 import com.google.zxing.BarcodeFormat;
-import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;
 import com.google.zxing.LuminanceSource;
 import com.google.zxing.MultiFormatReader;
 import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.Result;
 import com.google.zxing.ResultPoint;
-import com.google.zxing.common.GlobalHistogramBinarizer;
-import com.google.zxing.common.HybridBinarizer;
 
 import java.util.Map;
 
@@ -78,6 +75,9 @@ public class ZXingView extends QRCodeView {
         setupReader();
     }
 
+    /**
+     * 开启反色码（深色背景、浅色码）识别，默认关闭。对摄像头扫码以及 decodeQRCode 解析图片都生效
+     */
     public void enableInvertCode() {
         isInvertSupported = true;
     }
@@ -90,7 +90,7 @@ public class ZXingView extends QRCodeView {
 
     @Override
     protected ScanResult processBitmapData(Bitmap bitmap) {
-        return new ScanResult(QRCodeDecoder.syncDecodeQRCode(bitmap));
+        return new ScanResult(QRCodeDecoder.syncDecodeQRCode(bitmap, isInvertSupported));
     }
 
     @Override
@@ -113,13 +113,7 @@ public class ZXingView extends QRCodeView {
                 source = source.invert();
             }
 
-            rawResult = mMultiFormatReader.decodeWithState(new BinaryBitmap(new GlobalHistogramBinarizer(source)));
-            if (rawResult == null) {
-                rawResult = mMultiFormatReader.decodeWithState(new BinaryBitmap(new HybridBinarizer(source)));
-                if (rawResult != null) {
-                    BGAQRCodeUtil.d("GlobalHistogramBinarizer 没识别到，HybridBinarizer 能识别到");
-                }
-            }
+            rawResult = QRCodeDecoder.decodeWithState(mMultiFormatReader, source);
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
