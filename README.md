@@ -249,6 +249,15 @@ public void decodeQRCode(String picturePath)
 public void decodeQRCode(Bitmap bitmap)
 ```
 
+>ZXingView 特有接口
+
+```java
+/**
+ * 开启反色码（深色背景、浅色码）识别，默认关闭。对摄像头扫码以及 decodeQRCode 解析图片都生效
+ */
+public void enableInvertCode()
+```
+
 >QRCodeView.Delegate   扫描二维码的代理
 
 ```java

@@ -5,7 +5,9 @@ import android.graphics.Bitmap;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;
+import com.google.zxing.LuminanceSource;
 import com.google.zxing.MultiFormatReader;
+import com.google.zxing.NotFoundException;
 import com.google.zxing.RGBLuminanceSource;
 import com.google.zxing.Result;
 import com.google.zxing.common.GlobalHistogramBinarizer;
@@ -152,27 +154,64 @@ public class QRCodeDecoder {
      * @return 返回二维码图片里的内容 或 null
      */
     public static String syncDecodeQRCode(Bitmap bitmap) {
-        Result result;
-        RGBLuminanceSource source = null;
+        return syncDecodeQRCode(bitmap, false);
+    }
+
+    /**
+     * 同步解析bitmap二维码。该方法是耗时操作，请在子线程中调用。
+     *
+     * @param bitmap          要解析的二维码图片
+     * @param isSupportInvert 正常识别失败后，是否再按反色码（深色背景、浅色码）识别一次
+     * @return 返回二维码图片里的内容 或 null
+     */
+    public static String syncDecodeQRCode(Bitmap bitmap, boolean isSupportInvert) {
+        LuminanceSource source;
         try {
             int width = bitmap.getWidth();
             int height = bitmap.getHeight();
             int[] pixels = new int[width * height];
             bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
             source = new RGBLuminanceSource(width, height, pixels);
-            result = new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(source)), ALL_HINT_MAP);
-            return result.getText();
         } catch (Exception e) {
             e.printStackTrace();
-            if (source != null) {
-                try {
-                    result = new MultiFormatReader().decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), ALL_HINT_MAP);
-                    return result.getText();
-                } catch (Throwable e2) {
-                    e2.printStackTrace();
-                }
-            }
             return null;
+        }
+
+        String result = decodeImage(source);
+        if (result == null && isSupportInvert) {
+            result = decodeImage(source.invert());
+        }
+        return result;
+    }
+
+    /**
+     * 解析图片：先用 HybridBinarizer，识别不到再用 GlobalHistogramBinarizer
+     */
+    static String decodeImage(LuminanceSource source) {
+        try {
+            return new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(source)), ALL_HINT_MAP).getText();
+        } catch (Exception e) {
+            e.printStackTrace();
+            try {
+                return new MultiFormatReader().decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), ALL_HINT_MAP).getText();
+            } catch (Throwable e2) {
+                e2.printStackTrace();
+                return null;
+            }
+        }
+    }
+
+    /**
+     * 解析摄像头预览帧：先用 GlobalHistogramBinarizer，识别不到再用 HybridBinarizer。
+     * decodeWithState 识别不到时会抛出 NotFoundException，而不是返回 null
+     */
+    static Result decodeWithState(MultiFormatReader reader, LuminanceSource source) throws NotFoundException {
+        try {
+            return reader.decodeWithState(new BinaryBitmap(new GlobalHistogramBinarizer(source)));
+        } catch (NotFoundException e) {
+            Result result = reader.decodeWithState(new BinaryBitmap(new HybridBinarizer(source)));
+            BGAQRCodeUtil.d("GlobalHistogramBinarizer 没识别到，HybridBinarizer 能识别到");
+            return result;
         }
     }
 }
